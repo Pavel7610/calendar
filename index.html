@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Общий календарь клиентов</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f6fa;
+            color: #2d3436;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1400px;
+            margin: 0 auto 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .header-left { display: flex; flex-direction: column; gap: 6px; }
+        h1 { font-size: 24px; color: #2d3436; }
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: #636e72;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #fdcb6e;
+        }
+        .status-dot.online { background: #00b894; }
+        .status-dot.offline { background: #d63031; }
+        .week-info {
+            font-size: 18px;
+            font-weight: 600;
+            color: #636e72;
+        }
+        .nav-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            background: #6c5ce7;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        button:hover { background: #5b4cdb; }
+        .calendar-wrapper {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        .calendar {
+            display: grid;
+            grid-template-columns: 70px repeat(6, 1fr);
+            min-width: 800px;
+        }
+        .cell {
+            border-right: 1px solid #dfe6e9;
+            border-bottom: 1px solid #dfe6e9;
+            padding: 8px;
+            min-height: 60px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .cell:hover { background: #f1f2f6; }
+        .cell.header-cell {
+            background: #6c5ce7;
+            color: white;
+            font-weight: 600;
+            text-align: center;
+            padding: 12px 8px;
+            min-height: auto;
+            cursor: default;
+        }
+        .cell.time-cell {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #636e72;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: default;
+        }
+        .cell.sunday {
+            background: #ffeaa7;
+            color: #d63031;
+            font-weight: 600;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: default;
+        }
+        .client-name {
+            background: #00b894;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-bottom: 4px;
+            word-break: break-word;
+            position: relative;
+            cursor: pointer;
+        }
+        .client-name .delete-btn {
+            position: absolute;
+            top: 2px;
+            right: 4px;
+            background: rgba(255,255,255,0.3);
+            border: none;
+            color: white;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            font-size: 10px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+        .client-name:hover .delete-btn { display: flex; }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        .modal h3 { margin-bottom: 16px; color: #2d3436; }
+        .modal input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #dfe6e9;
+            border-radius: 8px;
+            font-size: 16px;
+            margin-bottom: 16px;
+        }
+        .modal input:focus {
+            outline: none;
+            border-color: #6c5ce7;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .modal-buttons button.secondary {
+            background: #b2bec3;
+        }
+        .modal-buttons button.secondary:hover {
+            background: #636e72;
+        }
+        .modal-buttons button.danger {
+            background: #d63031;
+        }
+        .modal-buttons button.danger:hover {
+            background: #c0392b;
+        }
+        @media (max-width: 900px) {
+            .calendar-wrapper { overflow-x: auto; }
+            .calendar { min-width: 700px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-left">
+        <h1>📅 Общий календарь клиентов</h1>
+        <div class="status">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">Подключение...</span>
+        </div>
+    </div>
+    <div class="week-info" id="weekInfo"></div>
+    <div class="nav-buttons">
+        <button id="btnPrev">← Предыдущая</button>
+        <button id="btnCurrent">Текущая</button>
+        <button id="btnNext">Следующая →</button>
+    </div>
+</div>
+
+<div class="calendar-wrapper">
+    <div class="calendar" id="calendar"></div>
+</div>
+
+<div class="modal-overlay" id="modal">
+    <div class="modal">
+        <h3 id="modalTitle">Запись клиента</h3>
+        <input type="text" id="clientInput" placeholder="Имя клиента" autocomplete="off">
+        <div class="modal-buttons">
+            <button class="danger" id="deleteBtn" style="display:none">Удалить</button>
+            <button class="secondary" id="cancelBtn">Отмена</button>
+            <button id="saveBtn">Сохранить</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    // =================== ЗАМЕНИТЕ НА СВОЙ КОНФИГ ===================
+    const firebaseConfig = {
+  apiKey: "AIzaSyA_VE-hxZgwYtXR7B6Vo2AtLMlS3t8gSdk",
+  authDomain: "calendar-ml-wow.firebaseapp.com",
+  databaseURL: "https://calendar-ml-wow-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "calendar-ml-wow",
+  storageBucket: "calendar-ml-wow.firebasestorage.app",
+  messagingSenderId: "989419280038",
+  appId: "1:989419280038:web:a19ed84fb794c395280667"
+};
+    // ==============================================================
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const clientsRef = ref(db, 'clients');
+
+    let currentWeekOffset = 0;
+    let selectedSlot = null;
+    let clientsData = {};
+    const startHour = 12;
+    const endHour = 22;
+    const slotMinutes = 30;
+
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+
+    // Слушаем изменения в реальном времени
+    onValue(clientsRef, (snapshot) => {
+        clientsData = snapshot.val() || {};
+        statusDot.className = 'status-dot online';
+        statusText.textContent = 'Синхронизировано';
+        renderCalendar();
+    }, (error) => {
+        statusDot.className = 'status-dot offline';
+        statusText.textContent = 'Ошибка подключения';
+        console.error(error);
+    });
+
+    function getWeekStart(offset) {
+        const now = new Date();
+        const day = now.getDay();
+        const diff = now.getDate() - day + (day === 0 ? -6 : 1) + (offset * 7);
+        const monday = new Date(now.getFullYear(), now.getMonth(), diff);
+        monday.setHours(0, 0, 0, 0);
+        return monday;
+    }
+
+    function formatDate(date) {
+        return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+    }
+
+    function getSlotKey(date, hour, minute) {
+        return `${date.toISOString().split('T')[0]}_${hour}_${minute}`;
+    }
+
+    function renderCalendar() {
+        const calendar = document.getElementById('calendar');
+        calendar.innerHTML = '';
+        const weekStart = getWeekStart(currentWeekOffset);
+        
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekEnd.getDate() + 5);
+        document.getElementById('weekInfo').textContent = 
+            `${formatDate(weekStart)} — ${formatDate(weekEnd)}`;
+
+        const days = ['Время', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+        const dayDates = [];
+        for (let i = 0; i < 6; i++) {
+            const d = new Date(weekStart);
+            d.setDate(d.getDate() + i);
+            dayDates.push(d);
+        }
+
+        days.forEach((day, index) => {
+            const cell = document.createElement('div');
+            cell.className = 'cell header-cell';
+            if (index > 0) {
+                cell.innerHTML = `${day}<br><small>${formatDate(dayDates[index-1])}</small>`;
+            } else {
+                cell.textContent = day;
+            }
+            calendar.appendChild(cell);
+        });
+
+        const sunCell = document.createElement('div');
+        sunCell.className = 'cell header-cell';
+        sunCell.style.background = '#fdcb6e';
+        sunCell.style.color = '#d63031';
+        const sundayDate = new Date(weekStart);
+        sundayDate.setDate(sundayDate.getDate() + 6);
+        sunCell.innerHTML = `Воскресенье<br><small>${formatDate(sundayDate)}</small>`;
+        calendar.appendChild(sunCell);
+
+        const slots = [];
+        for (let h = startHour; h < endHour; h++) {
+            for (let m = 0; m < 60; m += slotMinutes) {
+                slots.push({ hour: h, minute: m });
+            }
+        }
+
+        slots.forEach(slot => {
+            const timeCell = document.createElement('div');
+            timeCell.className = 'cell time-cell';
+            const timeStr = `${String(slot.hour).padStart(2,'0')}:${String(slot.minute).padStart(2,'0')}`;
+            timeCell.textContent = timeStr;
+            calendar.appendChild(timeCell);
+
+            for (let d = 0; d < 6; d++) {
+                const date = dayDates[d];
+                const key = getSlotKey(date, slot.hour, slot.minute);
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.key = key;
+                
+                if (clientsData[key]) {
+                    const clientDiv = document.createElement('div');
+                    clientDiv.className = 'client-name';
+                    clientDiv.textContent = clientsData[key];
+                    
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'delete-btn';
+                    delBtn.textContent = '×';
+                    delBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        remove(ref(db, 'clients/' + key));
+                    };
+                    
+                    clientDiv.appendChild(delBtn);
+                    clientDiv.onclick = (e) => {
+                        if (e.target.classList.contains('delete-btn')) return;
+                        openModal(key, clientsData[key]);
+                    };
+                    cell.appendChild(clientDiv);
+                }
+
+                cell.onclick = () => openModal(key, clientsData[key]);
+                calendar.appendChild(cell);
+            }
+
+            const sunSlot = document.createElement('div');
+            sunSlot.className = 'cell sunday';
+            sunSlot.textContent = 'Выходной';
+            calendar.appendChild(sunSlot);
+        });
+    }
+
+    function openModal(key, existing) {
+        selectedSlot = key;
+        const modal = document.getElementById('modal');
+        const input = document.getElementById('clientInput');
+        const deleteBtn = document.getElementById('deleteBtn');
+        
+        input.value = existing || '';
+        deleteBtn.style.display = existing ? 'inline-block' : 'none';
+        modal.classList.add('active');
+        input.focus();
+    }
+
+    function closeModal() {
+        document.getElementById('modal').classList.remove('active');
+        selectedSlot = null;
+    }
+
+    function saveClient() {
+        const name = document.getElementById('clientInput').value.trim();
+        if (!name || !selectedSlot) return;
+        set(ref(db, 'clients/' + selectedSlot), name);
+        closeModal();
+    }
+
+    function deleteClient() {
+        if (!selectedSlot) return;
+        remove(ref(db, 'clients/' + selectedSlot));
+        closeModal();
+    }
+
+    function changeWeek(dir) {
+        if (dir === 0) currentWeekOffset = 0;
+        else currentWeekOffset += dir;
+        renderCalendar();
+    }
+
+    // Обработчики кнопок
+    document.getElementById('btnPrev').onclick = () => changeWeek(-1);
+    document.getElementById('btnCurrent').onclick = () => changeWeek(0);
+    document.getElementById('btnNext').onclick = () => changeWeek(1);
+    document.getElementById('saveBtn').onclick = saveClient;
+    document.getElementById('deleteBtn').onclick = deleteClient;
+    document.getElementById('cancelBtn').onclick = closeModal;
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+        if (e.key === 'Enter' && selectedSlot) saveClient();
+    });
+
+    document.getElementById('modal').addEventListener('click', (e) => {
+        if (e.target.id === 'modal') closeModal();
+    });
+</script>
+
+</body>
+</html>
